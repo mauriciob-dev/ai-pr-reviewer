@@ -56,6 +56,10 @@ class Settings:
     include_lint_findings: bool = field(
         default_factory=lambda: _env_bool("REVIEWER_INCLUDE_LINT", True)
     )
+    # Linter findings below this severity are given to the LLM as context but not posted.
+    lint_min_severity: str = field(
+        default_factory=lambda: os.getenv("REVIEWER_LINT_MIN_SEVERITY", "medium")
+    )
     # "none" | "low" | "medium" | "high" | "critical": exit code 1 when a finding
     # at or above this severity is posted, so the Action can gate merges.
     fail_on: str = field(default_factory=lambda: os.getenv("REVIEWER_FAIL_ON", "none"))

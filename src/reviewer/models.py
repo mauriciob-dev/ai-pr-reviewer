@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Severity(StrEnum):
@@ -17,6 +17,36 @@ class Severity(StrEnum):
     @property
     def rank(self) -> int:
         return ["low", "medium", "high", "critical"].index(self.value)
+
+
+SEVERITY_ALIASES = {
+    "info": "low",
+    "minor": "low",
+    "trivial": "low",
+    "moderate": "medium",
+    "major": "high",
+    "blocker": "critical",
+    "severe": "critical",
+}
+CATEGORY_ALIASES = {
+    "vulnerability": "security",
+    "correctness": "bug",
+    "logic": "bug",
+    "error-handling": "bug",
+    "perf": "performance",
+    "testing": "tests",
+    "test": "tests",
+    "readability": "maintainability",
+}
+
+
+def _normalize(value, enum_cls, aliases: dict, default: str):
+    """LLMs often answer "High", "HIGH" or "moderate". Map them instead of failing."""
+    if isinstance(value, enum_cls) or value is None:
+        return value
+    key = str(value).strip().lower().replace(" ", "-")
+    key = aliases.get(key, key)
+    return key if key in enum_cls.__members__ else default
 
 
 class Category(StrEnum):
@@ -74,6 +104,22 @@ class Finding(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     source: str = "llm"  # llm | linter
 
+    @field_validator("severity", mode="before")
+    @classmethod
+    def _severity(cls, v):
+        return _normalize(v, Severity, SEVERITY_ALIASES, "medium")
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def _category(cls, v):
+        return _normalize(v, Category, CATEGORY_ALIASES, "bug")
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _confidence(cls, v):
+        v = float(v)
+        return v / 100 if v > 1 else v  # "85" -> 0.85
+
     @property
     def fingerprint(self) -> str:
         """Stable id used to avoid re-posting the same comment on new pushes."""
@@ -90,6 +136,11 @@ class Verdict(BaseModel):
     keep: bool
     severity: Severity | None = Field(default=None, description="Adjusted severity, if any")
     reason: str = ""
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def _severity(cls, v):
+        return _normalize(v, Severity, SEVERITY_ALIASES, None) if v else None
 
 
 class VerificationResult(BaseModel):
