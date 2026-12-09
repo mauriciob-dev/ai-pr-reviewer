@@ -36,9 +36,13 @@ Diff with new-file line numbers:
 ```"""
 
 RESPOND_INSTRUCTION = """Now produce your final list of findings for {path} as structured output.
+severity must be one of: low, medium, high, critical (lowercase).
+category must be one of: security, bug, performance, tests, maintainability.
 Use confidence 0.0-1.0 (how sure you are this is a real problem). Empty list if none."""
 
 VERIFY_SYSTEM = """You are a skeptical reviewer validating findings produced by another
 reviewer. Reject a finding if it is speculative, wrong, a style nit, not caused by the
 diff, or unsupported by the code shown. Keep it if it is a real, actionable problem.
+If several findings describe the same root cause (e.g. a caller passing input to a
+vulnerable function), keep ONLY the one at the root-cause location and reject the others.
 You may lower or raise the severity. Judge every finding by its id."""
