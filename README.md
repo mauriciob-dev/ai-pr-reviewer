@@ -10,12 +10,26 @@ findings with a skeptical second pass, and posts a single review with inline com
 
 ## Live demo
 
-**[See it reviewing a real pull request →](https://github.com/mauriciob-dev/ai-pr-reviewer/pull/1)**
+**[See it reviewing a real pull request →](https://github.com/mauriciob-dev/ai-pr-reviewer/pull/2)**
 
 The demo PR adds a small Flask + Rails-style app with bugs planted on purpose
 (SQL injection, IDOR, N+1 query, un-awaited promise). The reviewer comments on each one inline.
 
-![AI review on a pull request](docs/demo.png)
+| Planted bug | Language | Caught | Severity |
+|---|---|---|---|
+| SQL injection (f-string in query) | Python | ✅ | high |
+| IDOR in `show` (unscoped `Order.find`) | Rails | ✅ | high |
+| IDOR in `cancel` | Rails | ✅ | high |
+| N+1 queries in a report | Rails | ✅ | medium |
+| Promise not awaited inside `try/catch` | NestJS | ✅ | medium |
+| *Correct refactor (`money.py`)* | Python | ✅ no comment | - |
+
+One run, `gpt-4.1-mini`, 11 files, ~21k tokens.
+
+<p>
+  <img src="docs/demo-summary.png" alt="Review summary posted on the pull request" width="49%">
+  <img src="docs/demo-inline.png" alt="Inline comment on an IDOR vulnerability" width="49%">
+</p>
 
 ## How it works
 
