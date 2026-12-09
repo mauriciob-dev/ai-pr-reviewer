@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests evals/run_evals.py
+      - run: pytest -q
+
+  evals:
+    # Real LLM calls cost money: run evals only on main, and only if the key exists.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Run evals
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then echo "OPENAI_API_KEY not set, skipping evals"; exit 0; fi
+          python evals/run_evals.py --min-recall 0.6 --min-precision 0.6
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

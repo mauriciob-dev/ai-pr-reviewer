@@ -1,0 +1,46 @@
+name: "AI PR Reviewer"
+description: "Agentic pull request reviewer built with LangGraph"
+branding:
+  icon: "eye"
+  color: "purple"
+
+inputs:
+  openai-api-key:
+    description: "OpenAI API key"
+    required: true
+  github-token:
+    description: "Token with pull-requests: write"
+    default: ${{ github.token }}
+  model:
+    description: "OpenAI model"
+    default: "gpt-4.1-mini"
+  fail-on:
+    description: "none | low | medium | high | critical"
+    default: "none"
+  max-comments:
+    description: "Maximum inline comments per review"
+    default: "15"
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install reviewer
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}" ruff
+    - name: Review pull request
+      shell: bash
+      env:
+        OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        REVIEWER_MODEL: ${{ inputs.model }}
+        REVIEWER_FAIL_ON: ${{ inputs.fail-on }}
+        REVIEWER_MAX_COMMENTS: ${{ inputs.max-comments }}
+      run: |
+        if [ -z "$OPENAI_API_KEY" ]; then
+          echo "::warning::OPENAI_API_KEY secret is not set; skipping AI review"
+          exit 0
+        fi
+        python -m reviewer github

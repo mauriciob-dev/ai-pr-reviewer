@@ -1,0 +1,36 @@
+diff --git a/app/api.py b/app/api.py
+index d571ec8..60b8ab2 100644
+--- a/app/api.py
++++ b/app/api.py
+@@ -1,6 +1,6 @@
+-from flask import Flask, jsonify
++from flask import Flask, jsonify, request
+ 
+-from app.users import get_connection, get_user
++from app.users import find_users_by_email, get_connection, get_user
+ 
+ app = Flask(__name__)
+ 
+@@ -8,3 +8,8 @@ app = Flask(__name__)
+ @app.get("/users/<int:user_id>")
+ def show_user(user_id: int):
+     return jsonify(get_user(get_connection(), user_id))
++
++
++@app.get("/users/search")
++def search_users():
++    return jsonify(find_users_by_email(get_connection(), request.args.get("q", "")))
+diff --git a/app/users.py b/app/users.py
+index 870ac27..d092f15 100644
+--- a/app/users.py
++++ b/app/users.py
+@@ -9,3 +9,9 @@ def get_user(conn: sqlite3.Connection, user_id: int):
+     cur = conn.cursor()
+     cur.execute("SELECT id, email FROM users WHERE id = ?", (user_id,))
+     return cur.fetchone()
++
++
++def find_users_by_email(conn: sqlite3.Connection, email: str):
++    cur = conn.cursor()
++    cur.execute(f"SELECT id, email FROM users WHERE email LIKE '%{email}%'")
++    return cur.fetchall()

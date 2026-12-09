@@ -1,0 +1,13 @@
+{
+  "description": "Promise not awaited: errors escape the try/catch and refund is reported before it happens",
+  "findings": [
+    {
+      "path": "src/payments/payments.service.ts",
+      "lines": [
+        19,
+        19
+      ],
+      "category": "bug"
+    }
+  ]
+}
