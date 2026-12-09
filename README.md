@@ -75,7 +75,7 @@ flowchart LR
 3. Enable Actions in your fork (*Actions* tab → "I understand my workflows, go ahead").
 4. Create a branch from the demo and open a PR against your fork's `main`:
    ```bash
-   git checkout -b try-review origin/demo/seeded-bugs
+   git checkout -b try-review origin/demo/showcase
    git push -u origin try-review
    ```
 5. Within ~1 minute the **AI Review** check runs and posts a review with inline comments.
