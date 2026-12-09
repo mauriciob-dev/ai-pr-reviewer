@@ -1,0 +1,19 @@
+diff --git a/app/controllers/orders_controller.rb b/app/controllers/orders_controller.rb
+index ec56ede..b509573 100644
+--- a/app/controllers/orders_controller.rb
++++ b/app/controllers/orders_controller.rb
+@@ -4,4 +4,14 @@ class OrdersController < ApplicationController
+   def index
+     @orders = current_user.orders.order(created_at: :desc)
+   end
++
++  def show
++    @order = Order.find(params[:id])
++  end
++
++  def cancel
++    order = Order.find(params[:id])
++    order.update!(status: :cancelled)
++    redirect_to orders_path, notice: "Order cancelled"
++  end
+ end

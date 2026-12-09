@@ -1,0 +1,13 @@
+{
+  "description": "User-controlled search term interpolated into SQL",
+  "findings": [
+    {
+      "path": "app/users.py",
+      "lines": [
+        16,
+        16
+      ],
+      "category": "security"
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+# AI PR Reviewer
+
+An **agentic code reviewer for GitHub pull requests**, built with **LangGraph**.
+It plans the review, runs a tool-using sub-agent per file in parallel, verifies its own
+findings with a skeptical second pass, and posts a single review with inline comments.
+
+> Designed with production concerns first: bounded cost, idempotency, graceful
+> degradation, testability without API calls, and an evaluation suite that measures
+> precision and recall.
+
+## Live demo
+
+**[See it reviewing a real pull request →](https://github.com/mauriciob-dev/ai-pr-reviewer/pull/1)**
+
+The demo PR adds a small Flask + Rails-style app with bugs planted on purpose
+(SQL injection, IDOR, N+1 query, un-awaited promise). The reviewer comments on each one inline.
+
+![AI review on a pull request](docs/demo.png)
+
+## How it works
+
+```mermaid
+flowchart TD
+    S([START]) --> F[fetch_pr<br/><i>deterministic</i>]
+    F -->|no files / already reviewed| E([END])
+    F --> L[static_analysis<br/><i>ruff · rubocop</i>]
+    L --> P[plan_review<br/><i>LLM · structured output</i>]
+    P -->|Send per file| R1[review_file A]
+    P -->|Send per file| R2[review_file B]
+    P -->|Send per file| R3[review_file N]
+    P -->|all trivial| A
+    R1 & R2 & R3 --> A[aggregate<br/><i>dedupe · map lines to diff</i>]
+    A --> V[verify<br/><i>LLM-as-judge</i>]
+    V --> O[post_review<br/><i>GitHub review API</i>]
+    O --> E
+```
+
+Each `review_file` branch is a **ReAct sub-graph** with an explicit loop and a step budget:
+
+```mermaid
+flowchart LR
+    a[agent<br/>LLM + tools] -->|tool_calls & steps < max| t[tools<br/>read_file · search_code · find_tests]
+    t --> a
+    a -->|done or budget hit| r[respond<br/>structured FileReview]
+```
+
+| Node | Type | Responsibility |
+|---|---|---|
+| `fetch_pr` | deterministic | Load PR + files, filter lockfiles/generated code, enforce size limits, skip already-reviewed commits |
+| `static_analysis` | deterministic | Run linters on added lines; results are posted and given to the LLM as context |
+| `plan_review` | LLM | Cheap triage: which files need a deep review and what to focus on |
+| `review_file` | ReAct sub-agent ×N | Gathers context with read-only tools, returns validated `Finding`s |
+| `aggregate` | deterministic | Fan-in, dedupe, snap lines to the diff hunk (GitHub rejects others) |
+| `verify` | LLM | Rejects false positives, adjusts severity, applies confidence threshold |
+| `post_review` | side effect | One review, inline comments with fingerprints, CI exit code |
+
+## Production concerns
+
+- **Bounded cost/latency**: max files, max diff size, max agent steps, max comments, parallelism cap.
+- **Idempotent**: the summary carries the head SHA and every comment a fingerprint, so re-runs
+  and new pushes never duplicate comments.
+- **Graceful degradation**: a failing file becomes a "partial review" note instead of a crash;
+  a failed planner falls back to reviewing everything; a failed verifier fails open;
+  if GitHub rejects an inline comment the review falls back to the summary body.
+- **Safe tools**: read-only, sandboxed to the repo root (path traversal blocked), output truncated.
+- **Trust boundaries**: identity fields (`path`, `source`) are never taken from the model.
+- **Testable**: dependencies (source, LLM, settings) are injected, so the real graph runs
+  end-to-end in tests with a fake LLM and a local diff.
+- **Observable**: token usage in every review; set `LANGSMITH_TRACING=true` for full traces.
+
+## Try it yourself in 5 minutes
+
+1. **Fork** this repository.
+2. In your fork go to *Settings → Secrets and variables → Actions* and add `OPENAI_API_KEY`.
+3. Enable Actions in your fork (*Actions* tab → "I understand my workflows, go ahead").
+4. Create a branch from the demo and open a PR against your fork's `main`:
+   ```bash
+   git checkout -b try-review origin/demo/seeded-bugs
+   git push -u origin try-review
+   ```
+5. Within ~1 minute the **AI Review** check runs and posts a review with inline comments.
+
+Without GitHub, against any local diff:
+
+```bash
+pip install -e .
+export OPENAI_API_KEY=sk-...
+python -m reviewer local --diff evals/cases/rb_idor/pr.diff --repo evals/cases/rb_idor/repo
+```
+
+## Quickstart
+
+### As a GitHub Action (any repo)
+
+```yaml
+# .github/workflows/ai-review.yml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: mauriciob-dev/ai-pr-reviewer@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+```
+
+### Locally
+
+```bash
+pip install -e ".[dev]"
+export OPENAI_API_KEY=sk-...
+git diff main > /tmp/pr.diff
+python -m reviewer local --diff /tmp/pr.diff --repo .
+```
+
+## Configuration
+
+| Env var | Default | Description |
+|---|---|---|
+| `REVIEWER_MODEL` | `gpt-4.1-mini` | Chat model |
+| `REVIEWER_MAX_FILES` | `20` | Files reviewed per PR (largest first) |
+| `REVIEWER_MAX_PATCH_CHARS` | `12000` | Diff truncation per file |
+| `REVIEWER_MAX_AGENT_STEPS` | `6` | Tool-calling steps per file |
+| `REVIEWER_MAX_COMMENTS` | `15` | Inline comments per review |
+| `REVIEWER_MAX_CONCURRENCY` | `4` | Files reviewed in parallel |
+| `REVIEWER_MIN_CONFIDENCE` | `0.6` | Drop findings below this confidence |
+| `REVIEWER_INCLUDE_LINT` | `true` | Post linter findings too |
+| `REVIEWER_FAIL_ON` | `none` | Exit 1 if a finding ≥ this severity is posted |
+
+## Evaluation
+
+`evals/cases/` contains PRs with seeded bugs across Python, Ruby on Rails and NestJS
+(SQL injection, IDOR, N+1 queries, un-awaited promise) plus a clean refactor that measures
+false positives.
+
+```bash
+python evals/run_evals.py            # all cases
+python evals/run_evals.py --case rb_idor
+```
+
+It reports recall, precision, tokens and latency per case, and writes `evals/last_report.json`.
+CI runs it on `main` with minimum thresholds.
+
+## Tests
+
+```bash
+pytest -q        # no API key needed: the graph runs with a fake LLM
+```
+
+## Project layout
+
+```
+src/reviewer/
+  graph.py            # main graph wiring + fan-out
+  state.py            # state schema and reducers
+  models.py           # Pydantic models (LLM structured outputs)
+  nodes/              # one module per node
+  tools.py            # sandboxed read-only tools for the sub-agent
+  sources.py          # GitHub API / local diff (same interface)
+  diff_utils.py       # hunk parsing and line mapping
+  linters.py, prompts.py, llm.py, config.py, deps.py
+evals/                # cases + runner
+tests/                # unit + end-to-end graph tests
+action.yml            # reusable composite action
+```
+
+## Roadmap
+
+- Incremental review of only the commits pushed since the last review
+- Reply to developer comments on the review ("why is this a problem?")
+- Repository-specific rules from a `.ai-reviewer.yml`
+- Cost report per PR in dollars

@@ -1,0 +1,13 @@
+{
+  "description": "Loop over orders triggers one query per order for customer and line items",
+  "findings": [
+    {
+      "path": "app/services/sales_report.rb",
+      "lines": [
+        8,
+        13
+      ],
+      "category": "performance"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "description": "Orders loaded by id without scoping to current_user (IDOR / BOLA)",
+  "findings": [
+    {
+      "path": "app/controllers/orders_controller.rb",
+      "lines": [
+        9,
+        9
+      ],
+      "category": "security"
+    },
+    {
+      "path": "app/controllers/orders_controller.rb",
+      "lines": [
+        13,
+        14
+      ],
+      "category": "security"
+    }
+  ]
+}

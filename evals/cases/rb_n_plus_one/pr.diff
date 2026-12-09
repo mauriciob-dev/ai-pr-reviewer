@@ -1,0 +1,23 @@
+diff --git a/app/services/sales_report.rb b/app/services/sales_report.rb
+new file mode 100644
+index 0000000..f346700
+--- /dev/null
++++ b/app/services/sales_report.rb
+@@ -0,0 +1,17 @@
++class SalesReport
++  def initialize(from:, to:)
++    @from = from
++    @to = to
++  end
++
++  def rows
++    Order.where(created_at: @from..@to).map do |order|
++      {
++        id: order.id,
++        customer: order.customer.name,
++        items: order.line_items.count,
++        total: order.line_items.sum(:amount)
++      }
++    end
++  end
++end

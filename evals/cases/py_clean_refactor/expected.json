@@ -1,0 +1,4 @@
+{
+  "description": "Correct refactor with tests: any finding is a false positive",
+  "findings": []
+}
