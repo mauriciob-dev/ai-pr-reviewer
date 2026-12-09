@@ -15,7 +15,15 @@ from reviewer.state import ReviewState
 ICONS = {"critical": "🛑", "high": "🔴", "medium": "🟠", "low": "🟡"}
 
 
-def render_comment(f: Finding) -> str:
+def line_text(deps: Deps, f: Finding) -> str:
+    try:
+        lines = (deps.source.repo_root / f.path).read_text(errors="replace").splitlines()
+        return lines[f.line - 1] if 0 < f.line <= len(lines) else ""
+    except OSError:
+        return ""
+
+
+def render_comment(f: Finding, fingerprint: str) -> str:
     parts = [
         f"**{ICONS[f.severity.value]} {f.severity.value.capitalize()} · {f.category.value}**"
         f" - {f.title}",
@@ -28,12 +36,12 @@ def render_comment(f: Finding) -> str:
     parts += [
         "",
         f"<sub>{origin} · ai-pr-reviewer</sub>",
-        f"<!-- ai-pr-reviewer:fp={f.fingerprint} -->",
+        f"<!-- ai-pr-reviewer:fp={fingerprint} -->",
     ]
     return "\n".join(parts)
 
 
-def render_summary(state: ReviewState, inline: list[Finding], deps: Deps) -> str:
+def render_summary(state: ReviewState, inline: list[Finding], deps: Deps, repeated: int = 0) -> str:
     pr = state["pr"]
     general = state.get("general_findings", [])
     all_f = inline + general
@@ -61,6 +69,12 @@ def render_summary(state: ReviewState, inline: list[Finding], deps: Deps) -> str
     if general:
         lines += ["", "### Findings outside the diff", ""]
         lines += [f"**`{f.path}:{f.line}`** - {f.title}\n\n{f.message}\n" for f in general]
+    if repeated:
+        lines += [
+            "",
+            f"<sub>{repeated} finding(s) already reported on a previous push "
+            "were not repeated.</sub>",
+        ]
     if state.get("skipped_files"):
         lines += ["", "<details><summary>Skipped files</summary>", ""]
         lines += [f"- {s}" for s in state["skipped_files"]]
@@ -77,23 +91,26 @@ def render_summary(state: ReviewState, inline: list[Finding], deps: Deps) -> str
     return "\n".join(lines)
 
 
-def select_findings(state: ReviewState, deps: Deps) -> list[Finding]:
+def select_findings(state: ReviewState, deps: Deps) -> tuple[list[tuple[Finding, str]], int]:
+    """Return [(finding, fingerprint)] to post, and how many were already posted."""
     s = deps.settings
     findings = list(state.get("final_findings", []))
     if s.include_lint_findings:
         min_rank = Severity(s.lint_min_severity).rank
         findings += [f for f in state.get("lint_findings", []) if f.severity.rank >= min_rank]
     already = deps.source.existing_fingerprints()
-    findings = [f for f in findings if f.fingerprint not in already]
+    pairs = [(f, f.fingerprint(line_text(deps, f))) for f in findings]
+    fresh = [(f, fp) for f, fp in pairs if fp not in already]
     # LLM findings first, then by severity; cap to avoid flooding the PR.
-    findings.sort(key=lambda f: (f.source != "llm", -f.severity.rank, -f.confidence))
-    return findings[: s.max_comments]
+    fresh.sort(key=lambda p: (p[0].source != "llm", -p[0].severity.rank, -p[0].confidence))
+    return fresh[: s.max_comments], len(pairs) - len(fresh)
 
 
 def post_review(state: ReviewState, deps: Deps) -> dict:
-    inline = select_findings(state, deps)
-    body = render_summary(state, inline, deps)
-    comments = [InlineComment(f.path, f.line, render_comment(f)) for f in inline]
+    selected, repeated = select_findings(state, deps)
+    inline = [f for f, _ in selected]
+    body = render_summary(state, inline, deps, repeated)
+    comments = [InlineComment(f.path, f.line, render_comment(f, fp)) for f, fp in selected]
     url = deps.source.publish_review(state["pr"], body, comments)
 
     exit_code = 0

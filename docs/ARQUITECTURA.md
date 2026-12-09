@@ -130,8 +130,10 @@ causó el diff, y puede ajustar la severidad. Después se aplica el umbral `MIN_
 ### 3.9 `post_review` (efecto secundario)
 1. Junta hallazgos del LLM y del linter.
 2. Quita los que ya se publicaron en pushes anteriores: cada comentario lleva
-   `<!-- ai-pr-reviewer:fp=<hash> -->`, un hash de path + categoría + título (no incluye la
-   línea, porque las líneas se mueven entre commits).
+   `<!-- ai-pr-reviewer:fp=<hash> -->`, un hash de path + categoría + **contenido de la
+   línea señalada**. No usa el número de línea (cambia entre commits) ni el título (el LLM
+   lo redacta distinto en cada ejecución; la primera versión usaba el título y en la prueba
+   real repitió un comentario por eso). El resumen indica cuántos hallazgos no se repitieron.
 3. Ordena (LLM primero, luego por severidad) y aplica `MAX_COMMENTS` para no inundar el PR.
 4. Publica **un solo review** (`event: COMMENT`) con resumen y comentarios en línea.
    Si GitHub responde 422 (alguna línea inválida), reintenta poniendo todo en el resumen.

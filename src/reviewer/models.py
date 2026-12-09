@@ -120,10 +120,14 @@ class Finding(BaseModel):
         v = float(v)
         return v / 100 if v > 1 else v  # "85" -> 0.85
 
-    @property
-    def fingerprint(self) -> str:
-        """Stable id used to avoid re-posting the same comment on new pushes."""
-        raw = f"{self.path}|{self.category.value}|{self.title.strip().lower()}"
+    def fingerprint(self, line_text: str = "") -> str:
+        """Stable id used to avoid re-posting the same issue on new pushes.
+
+        Based on the *content* of the flagged line, not its number (numbers shift
+        between commits) nor the title (the LLM rewords it on every run).
+        """
+        anchor = " ".join(line_text.split()) or str(self.line)
+        raw = f"{self.path}|{self.category.value}|{anchor}"
         return hashlib.sha1(raw.encode()).hexdigest()[:12]
 
 

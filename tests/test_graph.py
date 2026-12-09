@@ -45,11 +45,14 @@ def test_full_review_flow():
 
 
 def test_already_posted_findings_are_not_repeated():
-    f = finding(CTRL, 9, "IDOR in show")
-    deps, source = _deps(FakeLLM({CTRL: [f]}))
-    source.existing_fingerprints = lambda: {f.fingerprint}
+    first = finding(CTRL, 9, "IDOR in show")
+    reworded = finding(CTRL, 9, "Insecure direct object reference")  # LLM rewords titles
+    line = (CASE / "repo" / CTRL).read_text().splitlines()[8]
+    deps, source = _deps(FakeLLM({CTRL: [reworded]}))
+    source.existing_fingerprints = lambda: {first.fingerprint(line)}
     run_review(deps)
     assert source.published["comments"] == []
+    assert "already reported" in source.published["body"]
 
 
 def test_failing_branch_is_reported_not_fatal():
