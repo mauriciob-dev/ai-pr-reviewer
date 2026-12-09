@@ -133,6 +133,7 @@ python -m reviewer local --diff /tmp/pr.diff --repo .
 | `REVIEWER_MAX_CONCURRENCY` | `4` | Files reviewed in parallel |
 | `REVIEWER_MIN_CONFIDENCE` | `0.6` | Drop findings below this confidence |
 | `REVIEWER_INCLUDE_LINT` | `true` | Post linter findings too |
+| `REVIEWER_LINT_MIN_SEVERITY` | `medium` | Lower linter findings are context only, not posted |
 | `REVIEWER_FAIL_ON` | `none` | Exit 1 if a finding ≥ this severity is posted |
 
 ## Evaluation

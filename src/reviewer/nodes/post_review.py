@@ -81,7 +81,8 @@ def select_findings(state: ReviewState, deps: Deps) -> list[Finding]:
     s = deps.settings
     findings = list(state.get("final_findings", []))
     if s.include_lint_findings:
-        findings += state.get("lint_findings", [])
+        min_rank = Severity(s.lint_min_severity).rank
+        findings += [f for f in state.get("lint_findings", []) if f.severity.rank >= min_rank]
     already = deps.source.existing_fingerprints()
     findings = [f for f in findings if f.fingerprint not in already]
     # LLM findings first, then by severity; cap to avoid flooding the PR.
