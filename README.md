@@ -148,7 +148,7 @@ Without GitHub, against any local diff:
 
 ```bash
 pip install -e .
-export OPENAI_API_KEY=sk-...
+export OPENAI_API_KEY=sk-...   # or: cp .env.example .env and fill it in
 python -m reviewer local --diff evals/cases/rb_idor/pr.diff --repo evals/cases/rb_idor/repo
 ```
 
@@ -180,7 +180,7 @@ jobs:
 
 ```bash
 pip install -e ".[dev]"
-export OPENAI_API_KEY=sk-...
+export OPENAI_API_KEY=sk-...   # or: cp .env.example .env and fill it in
 git diff main > /tmp/pr.diff
 python -m reviewer local --diff /tmp/pr.diff --repo .
 ```
@@ -230,7 +230,26 @@ It reports, per case and overall:
 - **False positives**: total, per PR, and how many clean PRs received any comment.
 - **Cost per PR** in USD (input, cached and output tokens priced per model) and **latency** p50/p95.
 
-Latest results: [`evals/RESULTS.md`](evals/RESULTS.md). CI runs the suite on every push to
+### Results
+
+`gpt-4.1-mini`, 9 PRs, December 2026. A second run gave the same recall and precision.
+
+| Metric | Value |
+|---|---|
+| Seeded bugs caught (recall) | **7/7 (100%)** |
+| Precision | 58% |
+| False positives | 5 (0.56 per PR) |
+| Clean PRs that got any comment | 1/3 |
+| Cost per PR (mean) | **$0.0025** (~2.5k–11k tokens) |
+| Latency per PR (p50 / p95) | **10s / 20s** |
+
+Every seeded bug is caught; the weak spot is noise. 4 of the 5 false positives come from
+one clean NestJS PR ("missing tests", "missing async/await" on a method that returns a
+promise), and the fifth flags the caller of the vulnerable SQL function rather than the
+function itself. Reducing that noise is the next target. Per-case breakdown:
+[`evals/RESULTS.md`](evals/RESULTS.md).
+
+CI runs the suite on every push to
 `main` with minimum recall/precision thresholds and uploads the report as an artifact.
 
 ## Tests

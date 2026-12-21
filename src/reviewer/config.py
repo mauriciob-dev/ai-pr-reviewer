@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 # Files that never deserve an LLM review: generated, vendored or binary.
 DEFAULT_IGNORE_PATTERNS = (
@@ -26,6 +27,26 @@ DEFAULT_IGNORE_PATTERNS = (
     "node_modules/*",
     "dist/*",
 )
+
+
+def load_dotenv(path: Path | str = ".env") -> None:
+    """Load KEY=VALUE lines from a .env file into os.environ, for local runs.
+
+    Real environment variables win (CI secrets are never overridden). Minimal on
+    purpose: comments, blank lines, optional `export ` and surrounding quotes.
+    """
+    path = Path(path)
+    if not path.is_file():
+        return
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.removeprefix("export ").split("=", 1)
+        key, value = key.strip(), value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        os.environ.setdefault(key, value)
 
 
 def _env_bool(name: str, default: bool) -> bool:
