@@ -86,7 +86,8 @@ def render_summary(state: ReviewState, inline: list[Finding], deps: Deps, repeat
     lines += [
         "",
         f"<sub>{reviewed} file{'s' if reviewed != 1 else ''} reviewed · "
-        f"model `{deps.settings.model}` · {deps.total_tokens():,} tokens</sub>",
+        f"model `{deps.settings.model}` · {deps.usage_summary().describe()} · "
+        f"{deps.elapsed_seconds():.0f}s</sub>",
     ]
     return "\n".join(lines)
 

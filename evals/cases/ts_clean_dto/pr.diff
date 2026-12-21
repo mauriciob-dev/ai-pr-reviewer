@@ -1,0 +1,60 @@
+diff --git a/src/users/dto/update-user.dto.ts b/src/users/dto/update-user.dto.ts
+new file mode 100644
+index 0000000..1beb9b7
+--- /dev/null
++++ b/src/users/dto/update-user.dto.ts
+@@ -0,0 +1,13 @@
++import { IsOptional, IsString, MaxLength } from 'class-validator';
++
++export class UpdateUserDto {
++  @IsOptional()
++  @IsString()
++  @MaxLength(80)
++  displayName?: string;
++
++  @IsOptional()
++  @IsString()
++  @MaxLength(500)
++  bio?: string;
++}
+diff --git a/src/users/users.controller.ts b/src/users/users.controller.ts
+index d6d0b25..4e5d0ea 100644
+--- a/src/users/users.controller.ts
++++ b/src/users/users.controller.ts
+@@ -1,4 +1,5 @@
+-import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
++import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
++import { UpdateUserDto } from './dto/update-user.dto';
+ import { UsersService } from './users.service';
+ 
+ @Controller('users')
+@@ -9,4 +10,9 @@ export class UsersController {
+   findOne(@Param('id', ParseUUIDPipe) id: string) {
+     return this.users.findOne(id);
+   }
++
++  @Patch(':id')
++  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
++    return this.users.update(id, dto);
++  }
+ }
+diff --git a/src/users/users.service.ts b/src/users/users.service.ts
+index f008774..085db7c 100644
+--- a/src/users/users.service.ts
++++ b/src/users/users.service.ts
+@@ -1,4 +1,5 @@
+ import { Injectable, NotFoundException } from '@nestjs/common';
++import { UpdateUserDto } from './dto/update-user.dto';
+ import { UsersRepository } from './users.repository';
+ 
+ @Injectable()
+@@ -10,4 +11,9 @@ export class UsersService {
+     if (!user) throw new NotFoundException(`User ${id} not found`);
+     return user;
+   }
++
++  async update(id: string, dto: UpdateUserDto) {
++    await this.findOne(id);
++    return this.repo.update(id, dto);
++  }
+ }

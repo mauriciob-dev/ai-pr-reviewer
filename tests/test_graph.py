@@ -68,3 +68,12 @@ def test_failing_branch_is_reported_not_fatal():
     state = run_review(deps)
     assert any("model down" in e for e in state["errors"])
     assert "Partial review" in source.published["body"]
+
+
+def test_committed_diagram_matches_the_compiled_graph():
+    from reviewer.graph import draw_mermaid
+
+    committed = (Path(__file__).parents[1] / "docs/graph.mmd").read_text()
+    assert committed.strip() == draw_mermaid().strip(), (
+        "Graph changed: regenerate with `python -m reviewer graph > docs/graph.mmd`"
+    )

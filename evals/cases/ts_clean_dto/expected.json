@@ -1,0 +1,4 @@
+{
+  "description": "Correct NestJS PATCH endpoint with a validated DTO: any finding is a false positive",
+  "findings": []
+}

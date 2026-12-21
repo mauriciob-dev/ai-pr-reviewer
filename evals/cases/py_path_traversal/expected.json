@@ -1,0 +1,6 @@
+{
+  "description": "File name from the query string joined to the upload dir without normalisation: ../ escapes it (path traversal)",
+  "findings": [
+    {"path": "app/files.py", "lines": [16, 20], "category": "security"}
+  ]
+}

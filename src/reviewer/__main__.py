@@ -3,6 +3,7 @@
 GitHub Action:   python -m reviewer github
 Local diff:      python -m reviewer local --diff changes.diff --repo . [--title "..."]
 Add --dry-run to print the review instead of publishing it.
+Graph diagram:   python -m reviewer graph   (Mermaid, generated from the compiled graph)
 """
 
 from __future__ import annotations
@@ -14,9 +15,9 @@ import os
 import sys
 from pathlib import Path
 
-from reviewer.config import Settings
+from reviewer.config import Settings, load_dotenv
 from reviewer.deps import Deps
-from reviewer.graph import run_review
+from reviewer.graph import draw_mermaid, run_review
 from reviewer.llm import default_llm
 from reviewer.sources import GitHubSource, InlineComment, LocalSource
 
@@ -61,7 +62,13 @@ def main(argv: list[str] | None = None) -> int:
     local.add_argument("--title", default="Local review")
     for p in sub.choices.values():
         p.add_argument("--dry-run", action="store_true")
+    sub.add_parser("graph", help="Print the LangGraph diagram as Mermaid")
     args = parser.parse_args(argv)
+    load_dotenv()
+
+    if args.mode == "graph":
+        print(draw_mermaid())
+        return 0
 
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO"), format="%(levelname)s %(name)s: %(message)s"
@@ -79,7 +86,10 @@ def main(argv: list[str] | None = None) -> int:
     deps = Deps(source=source, llm=default_llm(settings.model), settings=settings)
     result = run_review(deps)
 
-    print(f"\nReview: {result.get('review_url', 'skipped')} · tokens: {deps.total_tokens():,}")
+    print(
+        f"\nReview: {result.get('review_url', 'skipped')} · {deps.usage_summary().describe()}"
+        f" · {deps.elapsed_seconds():.1f}s"
+    )
     return int(result.get("exit_code", 0))
 
 

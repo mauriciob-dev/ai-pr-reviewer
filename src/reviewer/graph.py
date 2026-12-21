@@ -23,10 +23,14 @@ plan_review
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
+
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
+from reviewer.config import Settings
 from reviewer.deps import Deps
 from reviewer.nodes.aggregate import aggregate
 from reviewer.nodes.fetch_pr import fetch_pr
@@ -118,3 +122,25 @@ def run_review(deps: Deps) -> ReviewState:
             "recursion_limit": 50,
         },
     )
+
+
+class _DiagramLLM:
+    """Stand-in model: drawing the graph only needs it to be bindable, never called."""
+
+    def bind_tools(self, tools):
+        return self
+
+    def with_structured_output(self, schema, **kwargs):
+        return self
+
+
+def draw_mermaid() -> str:
+    """Mermaid diagram of the compiled graph, sub-agent included (xray).
+
+    Generated from the real wiring, so docs/graph.mmd cannot drift from the code
+    (tests/test_graph.py checks it).
+    """
+    stub = SimpleNamespace(
+        llm=_DiagramLLM(), source=SimpleNamespace(repo_root=Path(".")), settings=Settings()
+    )
+    return build_graph(stub).get_graph(xray=1).draw_mermaid()  # type: ignore[arg-type]

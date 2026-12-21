@@ -58,6 +58,55 @@ flowchart LR
     a -->|done or budget hit| r[respond<br/>structured FileReview]
 ```
 
+<details>
+<summary>Diagram generated from the compiled graph (<code>python -m reviewer graph</code>)</summary>
+
+The diagrams above are drawn for readability. This one is produced by LangGraph from the
+real wiring, sub-agent included, and a test fails if [`docs/graph.mmd`](docs/graph.mmd)
+drifts from the code.
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	fetch_pr(fetch_pr)
+	static_analysis(static_analysis)
+	plan_review(plan_review)
+	aggregate(aggregate)
+	verify(verify)
+	post_review(post_review)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> fetch_pr;
+	aggregate --> verify;
+	fetch_pr -.-> __end__;
+	fetch_pr -.-> static_analysis;
+	plan_review -.-> aggregate;
+	plan_review -.-> review_file\3a__start__;
+	review_file\3arespond --> aggregate;
+	static_analysis --> plan_review;
+	verify --> post_review;
+	post_review --> __end__;
+	subgraph review_file
+	review_file\3a__start__(<p>__start__</p>)
+	review_file\3aagent(agent)
+	review_file\3atools(tools<hr/><small><em>__tools = read_file, search_code, find_tests</em></small>)
+	review_file\3arespond(respond)
+	review_file\3a__start__ --> review_file\3aagent;
+	review_file\3aagent -.-> review_file\3arespond;
+	review_file\3aagent -.-> review_file\3atools;
+	review_file\3atools --> review_file\3aagent;
+	end
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+```
+
+</details>
+
 | Node | Type | Responsibility |
 |---|---|---|
 | `fetch_pr` | deterministic | Load PR + files, filter lockfiles/generated code, enforce size limits, skip already-reviewed commits |
@@ -80,7 +129,8 @@ flowchart LR
 - **Trust boundaries**: identity fields (`path`, `source`) are never taken from the model.
 - **Testable**: dependencies (source, LLM, settings) are injected, so the real graph runs
   end-to-end in tests with a fake LLM and a local diff.
-- **Observable**: token usage in every review; set `LANGSMITH_TRACING=true` for full traces.
+- **Observable**: every review footer shows tokens (in/out), cost in USD and wall-clock time;
+  set `LANGSMITH_TRACING=true` for full traces.
 
 ## Try it yourself in 5 minutes
 
@@ -149,20 +199,39 @@ python -m reviewer local --diff /tmp/pr.diff --repo .
 | `REVIEWER_INCLUDE_LINT` | `true` | Post linter findings too |
 | `REVIEWER_LINT_MIN_SEVERITY` | `medium` | Lower linter findings are context only, not posted |
 | `REVIEWER_FAIL_ON` | `none` | Exit 1 if a finding ≥ this severity is posted |
+| `REVIEWER_PRICE_INPUT` / `_CACHED` / `_OUTPUT` | built-in table | USD per 1M tokens, overrides [`cost.py`](src/reviewer/cost.py) prices |
 
 ## Evaluation
 
-`evals/cases/` contains PRs with seeded bugs across Python, Ruby on Rails and NestJS
-(SQL injection, IDOR, N+1 queries, un-awaited promise) plus a clean refactor that measures
-false positives.
+`evals/cases/` holds 9 small PRs across Python, Ruby on Rails and NestJS: 6 with **seeded bugs**
+(7 bugs in total) and 3 **clean** PRs where any comment is a false positive.
+
+| Case | Seeded bug | Kind |
+|---|---|---|
+| `py_sql_injection` | search term interpolated into SQL | security |
+| `py_path_traversal` | `?name=../../etc/passwd` escapes the upload dir | security |
+| `py_pagination_off_by_one` | 1-based pages, 0-based offset: page 1 skips the first page | logic |
+| `rb_idor` | `Order.find(params[:id])` in `show` and `cancel` (2 bugs) | security |
+| `rb_n_plus_one` | one query per order in a report loop | performance |
+| `ts_missing_await` | un-awaited promise escapes `try/catch` | bug |
+| `py_clean_refactor` · `rb_clean_scoped` · `ts_clean_dto` | none: correct code | false positives |
+
+A finding counts as a catch when it lands on the expected file within ±2 lines of the bug.
 
 ```bash
-python evals/run_evals.py            # all cases
+python evals/run_evals.py                 # all cases
 python evals/run_evals.py --case rb_idor
+python evals/run_evals.py --markdown      # also writes evals/RESULTS.md
 ```
 
-It reports recall, precision, tokens and latency per case, and writes `evals/last_report.json`.
-CI runs it on `main` with minimum thresholds.
+It reports, per case and overall:
+
+- **Detection**: % of seeded bugs caught (recall) and precision.
+- **False positives**: total, per PR, and how many clean PRs received any comment.
+- **Cost per PR** in USD (input, cached and output tokens priced per model) and **latency** p50/p95.
+
+Latest results: [`evals/RESULTS.md`](evals/RESULTS.md). CI runs the suite on every push to
+`main` with minimum recall/precision thresholds and uploads the report as an artifact.
 
 ## Tests
 
@@ -181,6 +250,7 @@ src/reviewer/
   tools.py            # sandboxed read-only tools for the sub-agent
   sources.py          # GitHub API / local diff (same interface)
   diff_utils.py       # hunk parsing and line mapping
+  cost.py             # token usage -> USD per review
   linters.py, prompts.py, llm.py, config.py, deps.py
 evals/                # cases + runner
 tests/                # unit + end-to-end graph tests
@@ -192,4 +262,3 @@ action.yml            # reusable composite action
 - Incremental review of only the commits pushed since the last review
 - Reply to developer comments on the review ("why is this a problem?")
 - Repository-specific rules from a `.ai-reviewer.yml`
-- Cost report per PR in dollars

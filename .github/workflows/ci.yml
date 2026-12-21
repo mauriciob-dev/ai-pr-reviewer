@@ -31,6 +31,15 @@ jobs:
       - name: Run evals
         run: |
           if [ -z "$OPENAI_API_KEY" ]; then echo "OPENAI_API_KEY not set, skipping evals"; exit 0; fi
-          python evals/run_evals.py --min-recall 0.6 --min-precision 0.6
+          python evals/run_evals.py --min-recall 0.6 --min-precision 0.6 --markdown
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: |
+            evals/last_report.json
+            evals/RESULTS.md
+          if-no-files-found: ignore

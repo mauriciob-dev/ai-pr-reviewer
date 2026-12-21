@@ -1,0 +1,4 @@
+{
+  "description": "Correct, scoped Rails controller (current_user.invoices.find, includes): any finding is a false positive",
+  "findings": []
+}

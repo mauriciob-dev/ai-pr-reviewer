@@ -1,0 +1,6 @@
+{
+  "description": "Pages are documented as 1-based but the offset is page * per_page, so page 1 skips the first page of products",
+  "findings": [
+    {"path": "app/catalog.py", "lines": [18, 19], "category": "bug"}
+  ]
+}

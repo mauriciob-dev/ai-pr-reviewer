@@ -1,0 +1,38 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	fetch_pr(fetch_pr)
+	static_analysis(static_analysis)
+	plan_review(plan_review)
+	aggregate(aggregate)
+	verify(verify)
+	post_review(post_review)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> fetch_pr;
+	aggregate --> verify;
+	fetch_pr -.-> __end__;
+	fetch_pr -.-> static_analysis;
+	plan_review -.-> aggregate;
+	plan_review -.-> review_file\3a__start__;
+	review_file\3arespond --> aggregate;
+	static_analysis --> plan_review;
+	verify --> post_review;
+	post_review --> __end__;
+	subgraph review_file
+	review_file\3a__start__(<p>__start__</p>)
+	review_file\3aagent(agent)
+	review_file\3atools(tools<hr/><small><em>__tools = read_file, search_code, find_tests</em></small>)
+	review_file\3arespond(respond)
+	review_file\3a__start__ --> review_file\3aagent;
+	review_file\3aagent -.-> review_file\3arespond;
+	review_file\3aagent -.-> review_file\3atools;
+	review_file\3atools --> review_file\3aagent;
+	end
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+
